@@ -13,7 +13,7 @@ import {
 
 describe('journal helpers', () => {
   it('falls back to the local API URL and strips trailing slashes', () => {
-    expect(getApiBaseUrl(undefined)).toBe('http://localhost:3000');
+    expect(getApiBaseUrl('')).toBe('http://localhost:3000');
     expect(getApiBaseUrl('https://api.example.com/')).toBe('https://api.example.com');
   });
 
