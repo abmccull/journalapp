@@ -1,12 +1,23 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Button, Image, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  Button,
+  Image,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSession } from '../context/SessionProvider';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { supabase } from '../lib/supabase';
+import { getSupabase } from '../lib/supabase';
+import { getErrorMessage, isNonEmptyEntryText, MAX_ENTRY_LENGTH } from '../lib/journal';
 
-const NewEntryScreen = () => {
+const NewEntryScreen: React.FC = () => {
   const sessionContext = useSession();
   const session = sessionContext?.session;
   const router = useRouter();
@@ -15,8 +26,14 @@ const NewEntryScreen = () => {
   const [loading, setLoading] = useState<boolean>(false);
 
   const pickImage = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Permission needed', 'Allow photo library access to attach an image.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 1,
@@ -28,51 +45,51 @@ const NewEntryScreen = () => {
   };
 
   const handleSave = async () => {
-    if (!text || !session) return;
+    if (!isNonEmptyEntryText(text) || !session) return;
     setLoading(true);
+    const supabase = getSupabase();
 
     try {
-      // 1. Create the journal entry
+      const today = new Date().toISOString().slice(0, 10);
       const { data: entry, error: entryError } = await supabase
         .from('entries')
-        .insert({ raw_text: text, user_id: session.user.id })
+        .insert({ raw_text: text.trim(), user_id: session.user.id, date: today })
         .select()
         .single();
 
       if (entryError) throw entryError;
 
-      // 2. If there's an image, compress and upload it
       if (image) {
         const manipResult = await ImageManipulator.manipulateAsync(
           image,
-          [{ resize: { width: 800 } }], // Compress by resizing
+          [{ resize: { width: 800 } }],
           { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG }
         );
 
         const response = await fetch(manipResult.uri);
         const blob = await response.blob();
-        const fileExt = manipResult.uri.split('.').pop();
-        const fileName = `${Date.now()}.${fileExt}`;
+        const fileName = `${Date.now()}.jpg`;
         const filePath = `${session.user.id}/${entry.id}/${fileName}`;
 
-        const { error: uploadError } = await supabase.storage
-          .from('entry_photos')
-          .upload(filePath, blob);
+        const { error: uploadError } = await supabase.storage.from('entry_photos').upload(filePath, blob);
 
         if (uploadError) throw uploadError;
 
-        // 3. Create the photo record
         const { error: photoError } = await supabase
           .from('photos')
-          .insert({ entry_id: entry.id, user_id: session.user.id, storage_path: filePath });
+          .insert({
+            entry_id: Number(entry.id),
+            user_id: session.user.id,
+            storage_path: filePath,
+          });
 
         if (photoError) throw photoError;
       }
 
       router.back();
-    } catch (error: any) {
-      console.error('Error saving entry:', error.message);
-      alert('Failed to save entry. Please try again.');
+    } catch (error: unknown) {
+      console.error('Error saving entry:', getErrorMessage(error, 'Unknown error'));
+      Alert.alert('Save failed', 'Failed to save entry. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -80,21 +97,36 @@ const NewEntryScreen = () => {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>New Journal Entry</Text>
+      <Text style={styles.title} accessibilityRole="header">
+        New Journal Entry
+      </Text>
       <TextInput
         style={styles.input}
         placeholder="What's on your mind?"
         value={text}
         onChangeText={setText}
         multiline
+        maxLength={MAX_ENTRY_LENGTH}
+        accessibilityLabel="Journal entry text"
       />
-      <Button title="Pick an image from camera roll" onPress={pickImage} />
-      {image && <Image source={{ uri: image }} style={styles.image} />}
+      <Button
+        title="Pick an image from camera roll"
+        onPress={pickImage}
+        accessibilityLabel="Pick an image from camera roll"
+      />
+      {image ? (
+        <Image source={{ uri: image }} style={styles.image} accessibilityLabel="Selected journal photo" />
+      ) : null}
       <View style={styles.buttonContainer}>
         {loading ? (
-          <ActivityIndicator />
+          <ActivityIndicator accessibilityLabel="Saving entry" />
         ) : (
-          <Button title="Save Entry" onPress={handleSave} disabled={!text} />
+          <Button
+            title="Save Entry"
+            onPress={handleSave}
+            disabled={!isNonEmptyEntryText(text)}
+            accessibilityLabel="Save entry"
+          />
         )}
       </View>
     </ScrollView>

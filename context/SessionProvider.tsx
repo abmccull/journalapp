@@ -2,58 +2,73 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Session } from '@supabase/supabase-js';
 import { getSupabase } from '../lib/supabase';
 
-// Define the context type
 interface SessionContextType {
   session: Session | null;
   loading: boolean;
 }
 
-// Create the context with a default value of null
 const SessionContext = createContext<SessionContextType | null>(null);
 
-// Custom hook to use the session context
 export const useSession = () => {
   return useContext(SessionContext);
 };
 
-// Define the props for the provider
 interface SessionProviderProps {
   children: React.ReactNode;
 }
 
-// SessionProvider component
-export const SessionProvider = ({ children }: SessionProviderProps) => {
+export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const supabase = getSupabase();
+    let isMounted = true;
+    let unsubscribe = () => {};
 
-    // Fetch the initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
+    try {
+      const supabase = getSupabase();
+
+      supabase.auth
+        .getSession()
+        .then(({ data: { session: nextSession } }) => {
+          if (!isMounted) {
+            return;
+          }
+          setSession(nextSession);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (!isMounted) {
+            return;
+          }
+          setSession(null);
+          setLoading(false);
+        });
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event: string, nextSession: Session | null) => {
+        setSession(nextSession);
+      });
+      unsubscribe = () => subscription.unsubscribe();
+    } catch {
+      setSession(null);
       setLoading(false);
-    });
+    }
 
-    // Listen for auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: string, session: Session | null) => {
-      setSession(session);
-    });
-
-    // Cleanup subscription on unmount
     return () => {
-      subscription.unsubscribe();
+      isMounted = false;
+      unsubscribe();
     };
   }, []);
 
-  const value = React.useMemo(() => ({
-    session,
-    loading,
-  }), [session, loading]);
-
-  return (
-    <SessionContext.Provider value={value}>
-      {children}
-    </SessionContext.Provider>
+  const value = React.useMemo(
+    () => ({
+      session,
+      loading,
+    }),
+    [session, loading]
   );
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 };
