@@ -1,134 +1,131 @@
-[![CodeGuide](/codeguide-backdrop.svg)](https://codeguide.dev)
+# Journal App
 
-# CodeGuide Expo Firebase Starter
+Journal App is an Expo (React Native) client plus a Fastify API for writing daily journal entries, attaching a photo, and polishing an entry with GPT-4o. Authentication and storage use Supabase. The product docs in `.cursor/Docs/` describe a larger guided-journal vision; this repository currently implements a smaller slice of that vision.
 
-A modern cross-platform mobile application starter template built with Expo and Firebase, featuring authentication and real-time database integration.
+This README is for a developer cloning the repo for the first time.
 
-## Tech Stack
+## What is in this repo
 
-- **Framework:** [Expo](https://expo.dev/) (SDK 52)
-- **Authentication:** [Firebase Authentication](https://firebase.google.com/products/auth)
-- **Database:** [Firebase](https://firebase.google.com/)
-- **Navigation:** [Expo Router](https://docs.expo.dev/router/introduction/)
-- **UI Components:** [React Native](https://reactnative.dev/) with Expo's built-in components
-- **Icons:** [@expo/vector-icons](https://docs.expo.dev/guides/icons/)
-- **Animations:** [React Native Reanimated](https://docs.swmansion.com/react-native-reanimated/)
+| Path | Role |
+| --- | --- |
+| `app/` | Expo Router screens: splash redirect, auth, home list, new entry, settings |
+| `lib/` | Supabase client and journal helpers |
+| `context/` | Session provider |
+| `api/` | Fastify server: list, edit, delete, and polish entries |
+| `scripts/db-schema.sql` | Documented Supabase schema expected by the app. Review before applying anywhere. |
+| `docs/AUDIT-2026-12.md` | December 2026 health-pass findings |
+
+The Expo app talks to Supabase Auth directly. Listing, polishing, and deleting entries go through the Fastify API with the user's Supabase access token. Creating an entry currently writes to Supabase from the client.
 
 ## Prerequisites
 
-Before you begin, ensure you have the following:
+- Node.js 22 or newer (CI uses Node 22; `@supabase/supabase-js` 2.110+ requires Node 22)
+- Yarn 1.x for the Expo app (`yarn.lock` is the app lockfile)
+- npm for the API (`api/package-lock.json`)
+- A Supabase project with Auth, Postgres, and Storage
+- An OpenAI API key if you want the polish endpoint to work
+- Expo Go, an iOS simulator, or an Android emulator
 
-- Node.js 18+ installed
-- [Expo CLI](https://docs.expo.dev/get-started/installation/) installed globally
-- A [Firebase](https://firebase.google.com/) project for authentication and backend services
-- Generated project documents from [CodeGuide](https://codeguide.dev/) for best development experience
-- (Optional) [Expo Go](https://expo.dev/client) app installed on your mobile device
+## Setup
 
-## Getting Started
-
-1. **Clone the repository**
+1. Clone the repository and install dependencies:
 
    ```bash
    git clone <repository-url>
-   cd codeguide-expo-firebase
+   cd journalapp
+   yarn install
+   npm ci --prefix api
    ```
 
-2. **Install dependencies**
+2. Copy the environment templates and fill in placeholders. Do not commit `.env` files.
 
    ```bash
-   npm install
+   cp .env.example .env
+   cp api/.env.example api/.env
    ```
 
-3. **Environment Variables Setup**
+   App variables (`.env`):
 
-   - Copy the `.env.example` file to `.env`:
-     ```bash
-     cp .env.example .env
-     ```
-   - Fill in the environment variables in `.env` (see Configuration section below)
+   ```env
+   EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+   EXPO_PUBLIC_API_URL=http://localhost:3000
+   ```
 
-4. **Start the development server**
+   API variables (`api/.env`):
+
+   ```env
+   SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+   SUPABASE_SERVICE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
+   OPENAI_API_KEY=YOUR_OPENAI_API_KEY
+   ALLOWED_ORIGIN=http://localhost:8081,http://localhost:19006
+   PORT=3000
+   HOST=127.0.0.1
+   ```
+
+   The service role key stays on the API server. Never put it in the Expo app.
+
+3. Review `scripts/db-schema.sql` and apply it only to a local or disposable Supabase project after you understand the statements. This repository's automation does not run database migrations.
+
+4. Start the API, then the app:
 
    ```bash
-   npx expo start
+   npm start --prefix api
+   yarn start
    ```
 
-5. **Run the app:**
-   - Scan the QR code with Expo Go (Android)
-   - Scan the QR code with Camera app (iOS)
-   - Press 'i' for iOS simulator
-   - Press 'a' for Android emulator
+   Then press `i` for iOS, `a` for Android, or scan the QR code with Expo Go. On a physical device, set `EXPO_PUBLIC_API_URL` to a reachable API host instead of `localhost`.
 
-## Configuration
+## Scripts
 
-### Firebase Setup
+| Command | What it does |
+| --- | --- |
+| `yarn start` | Start the Expo dev server |
+| `yarn lint` | Run ESLint via Expo |
+| `yarn typecheck` | Run `tsc --noEmit` |
+| `yarn test` | Run Jest once |
+| `yarn test:watch` | Run Jest in watch mode |
+| `npm test --prefix api` | Run API unit and route tests |
+| `yarn ci` | Lint, typecheck, app tests, and API tests |
 
-1. Go to [Firebase Console](https://console.firebase.google.com/)
-2. Create a new project
-3. Add an app to your project (iOS and Android)
-4. Copy the Firebase configuration object
-5. Set up the necessary Firebase services (Authentication, Firestore, etc.)
+GitHub Actions runs install, lint, typecheck, and tests on pushes to `main` and on pull requests.
 
-## Environment Variables
+## Current product behavior
 
-Create a `.env` file in the root directory with the following variables:
+- Email/password sign-in and sign-up through Supabase Auth
+- Session persistence with AsyncStorage
+- Home list of the signed-in user's entries, with cursor pagination
+- Create an entry with optional photo upload to the private `entry_photos` bucket
+- Polish an entry through the API (GPT-4o)
+- Delete an entry through the API
+- Sign out from Settings
 
-```env
-# Firebase Configuration
-FIREBASE_API_KEY=your_firebase_api_key
-FIREBASE_AUTH_DOMAIN=your_firebase_auth_domain
-FIREBASE_PROJECT_ID=your_firebase_project_id
-FIREBASE_STORAGE_BUCKET=your_firebase_storage_bucket
-FIREBASE_MESSAGING_SENDER_ID=your_firebase_messaging_sender_id
-FIREBASE_APP_ID=your_firebase_app_id
-```
+Not implemented yet, despite the product docs: guided prompt packs, voice capture, calendar, insights, reminders, Google/Apple login, and end-to-end encryption.
 
-## Features
-
-- 🔐 Firebase Authentication
-- 📦 Firebase Realtime Database/Firestore
-- 📱 Cross-platform (iOS & Android)
-- 🎨 Modern UI with native components
-- 🚀 File-based routing with Expo Router
-- 🔄 Real-time Updates
-- 📱 Responsive Design
-- 💫 Smooth animations with Reanimated
-
-## Project Structure
+## Project layout
 
 ```
-codeguide-expo-firebase/
-├── app/                # Expo Router pages
-├── components/         # React Native components
-├── constants/         # Constants and configurations
-├── hooks/             # Custom hooks
-├── assets/            # Static assets
-└── documentation/     # Generated documentation from CodeGuide
+journalapp/
+├── app/                 Expo Router screens
+├── api/                 Fastify API
+├── components/          Shared UI from the Expo starter
+├── context/             Auth session provider
+├── lib/                 Supabase client and journal helpers
+├── scripts/db-schema.sql
+├── docs/                Health-pass reports
+└── .cursor/Docs/        Original product and architecture notes
 ```
 
-## Documentation Setup
+## Configuration notes
 
-The documentation folder contains all the generated markdown files from CodeGuide:
+- `EXPO_PUBLIC_*` values are embedded in the client bundle. Use the Supabase anon key there, never the service role key.
+- The API uses the service role key and therefore bypasses Row Level Security. Every query must keep filtering by the authenticated user id.
+- `scripts/db-schema.sql` is the intended schema for a fresh environment. Existing databases may still match the older starter schema and need a reviewed migration.
+- `fdc_api.json` and `config/firebase.ts` are leftovers from earlier templates and are unused by the current app.
 
-```bash
-documentation/
-├── project_requirements_document.md
-├── app_flow_document.md
-├── frontend_guideline_document.md
-└── backend_structure_document.md
-```
+## Learn more
 
-These documentation files serve as a reference for your project's features and implementation details.
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## Learn More
-
-To learn more about the technologies used in this project:
-
-- [Expo Documentation](https://docs.expo.dev/)
-- [Firebase Documentation](https://firebase.google.com/docs)
-- [React Native Documentation](https://reactnative.dev/docs/getting-started)
-- [Expo Router Documentation](https://docs.expo.dev/router/introduction/)
+- [Expo documentation](https://docs.expo.dev/)
+- [Expo Router](https://docs.expo.dev/router/introduction/)
+- [Supabase documentation](https://supabase.com/docs)
+- [Fastify documentation](https://fastify.dev/docs/latest/)

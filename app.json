@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "codeguide-expo-firebase",
-    "slug": "codeguide-expo-firebase",
+    "name": "Journal App",
+    "slug": "journalapp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "myapp",
+    "scheme": "journalapp",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -34,7 +34,13 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Journal App to attach photos to your entries."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
