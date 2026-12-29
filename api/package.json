@@ -10,6 +10,9 @@
   "author": "",
   "license": "ISC",
   "description": "Fastify API for Journal App entries, polish, and deletes",
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^10.3.0",

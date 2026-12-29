@@ -19,7 +19,7 @@ The Expo app talks to Supabase Auth directly. Listing, polishing, and deleting e
 
 ## Prerequisites
 
-- Node.js 20.x (CI uses Node 20)
+- Node.js 22 or newer (CI uses Node 22; `@supabase/supabase-js` 2.110+ requires Node 22)
 - Yarn 1.x for the Expo app (`yarn.lock` is the app lockfile)
 - npm for the API (`api/package-lock.json`)
 - A Supabase project with Auth, Postgres, and Storage
